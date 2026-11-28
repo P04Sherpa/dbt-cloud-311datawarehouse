@@ -36,5 +36,5 @@
          INNER JOIN location_dimension_street_conditions ld
            USING (borough, incident_address, incident_zip, latitude, longitude)
          INNER JOIN resolution_dimension_street_conditions rd
-         USING (agency, resolution_description)
+           USING (agency, resolution_description)
          INNER JOIN date_dimension dd ON DATE(ac.created_date) = dd.full_date
