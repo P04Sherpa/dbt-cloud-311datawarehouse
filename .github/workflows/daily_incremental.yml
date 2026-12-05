@@ -1,0 +1,43 @@
+name: Daily Incremental Ingestion
+
+on:
+  schedule:
+    # 05:00 UTC = 12:00 AM (midnight) EST (UTC-5)
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Authenticate with Google Cloud
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          echo "$GCP_SA_KEY" > gcp-sa-key.json
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$PWD/gcp-sa-key.json" >> "$GITHUB_ENV"
+
+      - name: Run incremental ingestion script
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          SOCRATA_API_TOKEN: ${{ secrets.SOCRATA_API_TOKEN }}
+        run: python incremental_ingest.py
+
+      - name: Clean up service account key
+        if: always()
+        run: rm -f gcp-sa-key.json
