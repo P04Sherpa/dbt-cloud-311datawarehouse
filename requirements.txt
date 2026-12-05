@@ -3,3 +3,4 @@ sodapy
 google-cloud-bigquery
 pandas-gbq
 db-dtypes
+dbt-bigquery
