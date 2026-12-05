@@ -1,0 +1,5 @@
+pandas
+sodapy
+google-cloud-bigquery
+pandas-gbq
+db-dtypes
