@@ -25,22 +25,33 @@ def load_df_to_bq(client, df, table_ref):
     client.load_table_from_dataframe(df, table_ref, job_config=job_config).result()
 
 
+def build_struct_expr(col_name, dest_field, stg_field):
+    stg_subfields = {f.name: f for f in stg_field.fields} if stg_field and stg_field.fields else {}
+    parts = []
+    for sub in dest_field.fields:
+        sub_name = sub.name
+        if sub_name in stg_subfields:
+            parts.append(f"`{col_name}`.`{sub_name}` AS `{sub_name}`")
+        else:
+            parts.append(f"NULL AS `{sub_name}`")
+    return "STRUCT(" + ", ".join(parts) + f") AS `{col_name}`"
+
+
 def build_aligned_staging_select(client, dest_project, dest_dataset, dest_table, stg_project, stg_dataset, stg_table):
-    schema_query = f"""
-    SELECT column_name
-    FROM `{dest_project}.{dest_dataset}.INFORMATION_SCHEMA.COLUMNS`
-    WHERE table_name = '{dest_table}'
-    ORDER BY ordinal_position
-    """
-    dest_cols = [row.column_name for row in client.query(schema_query).result()]
-
+    dest_table_obj = client.get_table(f"{dest_project}.{dest_dataset}.{dest_table}")
     stg_table_obj = client.get_table(f"{stg_project}.{stg_dataset}.{stg_table}")
-    stg_cols = {field.name for field in stg_table_obj.schema}
+    stg_fields = {field.name: field for field in stg_table_obj.schema}
 
-    select_exprs = [
-        f"`{col}`" if col in stg_cols else f"NULL AS `{col}`"
-        for col in dest_cols
-    ]
+    select_exprs = []
+    for dest_field in dest_table_obj.schema:
+        col_name = dest_field.name
+        if col_name not in stg_fields:
+            select_exprs.append(f"NULL AS `{col_name}`")
+        elif dest_field.field_type == "RECORD" and dest_field.mode != "REPEATED":
+            select_exprs.append(build_struct_expr(col_name, dest_field, stg_fields[col_name]))
+        else:
+            select_exprs.append(f"`{col_name}`")
+
     return ",\n            ".join(select_exprs)
 
 
