@@ -38,6 +38,12 @@ jobs:
           SOCRATA_API_TOKEN: ${{ secrets.SOCRATA_API_TOKEN }}
         run: python incremental_ingest.py
 
+      - name: Run dbt build
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          dbt build --profiles-dir .
+
       - name: Clean up service account key
         if: always()
         run: rm -f gcp-sa-key.json
