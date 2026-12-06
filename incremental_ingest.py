@@ -20,6 +20,11 @@ def socrata_get_with_retry(client, dataset_id, retries=4, delay_seconds=5, **kwa
                 raise
 
 
+def load_df_to_bq(client, df, table_ref):
+    job_config = bigquery.LoadJobConfig(write_disposition="WRITE_TRUNCATE")
+    client.load_table_from_dataframe(df, table_ref, job_config=job_config).result()
+
+
 project_id = os.environ.get("GCP_PROJECT_ID", "nyc-311-datawarehouse")
 app_token = os.environ.get("SOCRATA_API_TOKEN")
 
@@ -75,27 +80,23 @@ while start < record_count:
 
 if len(results) > 0:
     df = pd.DataFrame.from_records(results)
-    staging_table = f"{dataset_id}.stg_street_conditions_incremental"
-    destination_table = f"{dataset_id}.{table_id}"
+    staging_table = f"{project_id}.{dataset_id}.stg_street_conditions_incremental"
+    destination_table = f"{project_id}.{dataset_id}.{table_id}"
 
     print(f"Loading incremental 311 data into staging table {staging_table}...")
-    df.to_gbq(
-        destination_table=staging_table,
-        project_id=project_id,
-        if_exists="replace"
-    )
+    load_df_to_bq(bq_client, df, staging_table)
 
     dedup_311_query = f"""
-    CREATE OR REPLACE TABLE `{project_id}.{destination_table}` AS
+    CREATE OR REPLACE TABLE `{destination_table}` AS
     SELECT * EXCEPT(row_num)
     FROM (
         SELECT
             *,
             ROW_NUMBER() OVER (PARTITION BY unique_key ORDER BY created_date DESC) AS row_num
         FROM (
-            SELECT * FROM `{project_id}.{destination_table}`
+            SELECT * FROM `{destination_table}`
             UNION ALL
-            SELECT * FROM `{project_id}.{staging_table}`
+            SELECT * FROM `{staging_table}`
         )
     )
     WHERE row_num = 1
@@ -138,27 +139,23 @@ while start < record_count:
 
 if len(results) > 0:
     df_collisions = pd.DataFrame(results)
-    staging_collisions_table = f"{dataset_id}.stg_motor_vehicle_collisions_incremental"
-    destination_table_collisions = f"{dataset_id}.{collisions_table_id}"
+    staging_collisions_table = f"{project_id}.{dataset_id}.stg_motor_vehicle_collisions_incremental"
+    destination_table_collisions = f"{project_id}.{dataset_id}.{collisions_table_id}"
 
     print(f"Loading incremental collision data into staging table {staging_collisions_table}...")
-    df_collisions.to_gbq(
-        destination_table=staging_collisions_table,
-        project_id=project_id,
-        if_exists="replace"
-    )
+    load_df_to_bq(bq_client, df_collisions, staging_collisions_table)
 
     dedup_collisions_query = f"""
-    CREATE OR REPLACE TABLE `{project_id}.{destination_table_collisions}` AS
+    CREATE OR REPLACE TABLE `{destination_table_collisions}` AS
     SELECT * EXCEPT(row_num)
     FROM (
         SELECT
             *,
             ROW_NUMBER() OVER (PARTITION BY collision_id ORDER BY crash_date DESC) AS row_num
         FROM (
-            SELECT * FROM `{project_id}.{destination_table_collisions}`
+            SELECT * FROM `{destination_table_collisions}`
             UNION ALL
-            SELECT * FROM `{project_id}.{staging_collisions_table}`
+            SELECT * FROM `{staging_collisions_table}`
         )
     )
     WHERE row_num = 1
