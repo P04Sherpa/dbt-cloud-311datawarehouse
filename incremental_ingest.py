@@ -66,7 +66,7 @@ dataset_id = "raw"
 table_id = "raw_street_conditions"
 collisions_table_id = "raw_motor_vehicle_collisions"
 
-lookback_days = 3
+lookback_days = 10
 lookback_start = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).strftime("%Y-%m-%dT00:00:00")
 
 socrata_client = Socrata(data_url, app_token)
