@@ -41,6 +41,8 @@ jobs:
       - name: Run dbt build
         env:
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          SOCRATA_API_TOKEN: ${{ secrets.SOCRATA_API_TOKEN }}
         run: |
           dbt build --profiles-dir .
 
