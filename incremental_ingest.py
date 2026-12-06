@@ -86,6 +86,7 @@ if len(results) > 0:
     print(f"Loading incremental 311 data into staging table {staging_table}...")
     load_df_to_bq(bq_client, df, staging_table)
 
+    
     dedup_311_query = f"""
     CREATE OR REPLACE TABLE `{destination_table}` AS
     SELECT * EXCEPT(row_num)
@@ -95,7 +96,7 @@ if len(results) > 0:
             ROW_NUMBER() OVER (PARTITION BY unique_key ORDER BY created_date DESC) AS row_num
         FROM (
             SELECT * FROM `{destination_table}`
-            UNION ALL
+            UNION ALL BY NAME
             SELECT * FROM `{staging_table}`
         )
     )
@@ -154,7 +155,7 @@ if len(results) > 0:
             ROW_NUMBER() OVER (PARTITION BY collision_id ORDER BY crash_date DESC) AS row_num
         FROM (
             SELECT * FROM `{destination_table_collisions}`
-            UNION ALL
+            UNION ALL BY NAME
             SELECT * FROM `{staging_collisions_table}`
         )
     )
