@@ -4,7 +4,7 @@ Bigquery:
     prod:
       type: bigquery
       method: service-account
-      project: "{{ env_var('nyc-311-datawarehouse') }}"
+      project: nyc-311-datawarehouse
       dataset: dbt_p04sherpa
       keyfile: gcp-sa-key.json
       location: US
