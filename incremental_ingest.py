@@ -1,8 +1,24 @@
 from datetime import datetime, timedelta, timezone
 import os
+import time
 import pandas as pd
+import requests
 from sodapy import Socrata
 from google.cloud import bigquery
+
+
+def socrata_get_with_retry(client, dataset_id, retries=4, delay_seconds=5, **kwargs):
+    for attempt in range(1, retries + 1):
+        try:
+            return client.get(dataset_id, **kwargs)
+        except requests.exceptions.HTTPError as err:
+            status = err.response.status_code if err.response is not None else None
+            if status in (502, 503, 504) and attempt < retries:
+                print(f"Socrata {status} on attempt {attempt}/{retries}; retrying in {delay_seconds}s...")
+                time.sleep(delay_seconds * attempt)
+            else:
+                raise
+
 
 project_id = os.environ.get("GCP_PROJECT_ID", "nyc-311-datawarehouse")
 app_token = os.environ.get("SOCRATA_API_TOKEN")
@@ -33,13 +49,24 @@ chunk_size = 2000
 results = []
 where_clause = f"complaint_type LIKE '%{complaint_type}%' AND created_date >= '{lookback_start}'"
 
-record_count_dict = socrata_client.get(data_set, where=where_clause, select="COUNT(*)")
+record_count_dict = socrata_get_with_retry(
+    socrata_client,
+    data_set,
+    where=where_clause,
+    select="COUNT(*)"
+)
 record_count = int(record_count_dict[0]["COUNT"])
 
 print(f"Total 311 incremental records to download: {record_count}")
 
 while start < record_count:
-    batch = socrata_client.get(data_set, where=where_clause, offset=start, limit=chunk_size)
+    batch = socrata_get_with_retry(
+        socrata_client,
+        data_set,
+        where=where_clause,
+        offset=start,
+        limit=chunk_size
+    )
     results.extend(batch)
     start += len(batch)
     print(f"Downloaded {start} of {record_count} 311 records")
@@ -84,7 +111,8 @@ chunk_size = 2000
 results = []
 where_clause = f"crash_date >= '{lookback_start}'"
 
-record_count_dict = socrata_client.get(
+record_count_dict = socrata_get_with_retry(
+    socrata_client,
     collisions_dataset_id,
     where=where_clause,
     select="COUNT(*)"
@@ -94,7 +122,8 @@ record_count = int(record_count_dict[0]["COUNT"])
 print(f"Total collision incremental records to download: {record_count}")
 
 while start < record_count:
-    batch = socrata_client.get(
+    batch = socrata_get_with_retry(
+        socrata_client,
         collisions_dataset_id,
         where=where_clause,
         offset=start,
