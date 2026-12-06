@@ -13,7 +13,7 @@ def socrata_get_with_retry(client, dataset_id, retries=4, delay_seconds=5, **kwa
             return client.get(dataset_id, **kwargs)
         except requests.exceptions.HTTPError as err:
             status = err.response.status_code if err.response is not None else None
-            if status in (502, 503, 504) and attempt < retries:
+            if status in (500, 502, 503, 504) and attempt < retries:
                 print(f"Socrata {status} on attempt {attempt}/{retries}; retrying in {delay_seconds}s...")
                 time.sleep(delay_seconds * attempt)
             else:
