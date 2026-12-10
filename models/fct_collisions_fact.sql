@@ -73,4 +73,4 @@ left join contributing_factor_motor_vehicle_collisions cfd
    and coalesce(acl.contributing_factor_vehicle_4, 'NA') = coalesce(cfd.contributing_factor_vehicle_4, 'NA')
    and coalesce(acl.contributing_factor_vehicle_5, 'NA') = coalesce(cfd.contributing_factor_vehicle_5, 'NA')
 left join date_dimension dd
-    on safe_cast(acl.crash_date as date) = dd.full_date
+    on safe_cast(substr(trim(cast(acl.crash_date as string)), 1, 10) as date) = dd.full_date
