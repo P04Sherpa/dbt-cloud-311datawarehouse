@@ -25,7 +25,23 @@ date_dimension as (
 ),
 
 all_collisions as (
-    select * from {{ ref('motor_vehicle_collisions') }}
+    select
+        *,
+        case
+            when borough is null
+              or trim(cast(borough as string)) = ''
+              or upper(trim(cast(borough as string))) in ('NO BOROUGH', 'NA', 'UNKNOWN')
+                then 'UNKNOWN'
+            else upper(trim(cast(borough as string)))
+        end as norm_borough,
+        case
+            when zip_code is null
+              or trim(cast(zip_code as string)) = ''
+              or upper(trim(cast(zip_code as string))) in ('NO ZIPCODE', 'NA', 'UNKNOWN')
+                then 'UNKNOWN'
+            else regexp_replace(trim(cast(zip_code as string)), r'\.0$', '')
+        end as norm_zip
+    from {{ ref('motor_vehicle_collisions') }}
 )
 
 select
@@ -37,23 +53,11 @@ select
     1 as collisions_count
 from all_collisions acl
 left join conformed_location_dimension as cld_shared
-    on cld_shared.borough = case
-        when acl.borough is null
-          or trim(cast(acl.borough as string)) = ''
-          or upper(trim(cast(acl.borough as string))) in ('NO BOROUGH', 'NA')
-            then 'UNKNOWN'
-        else upper(trim(cast(acl.borough as string)))
-    end
-   and cld_shared.zip_code = case
-        when acl.zip_code is null
-          or trim(cast(acl.zip_code as string)) = ''
-          or upper(trim(cast(acl.zip_code as string))) in ('NO ZIPCODE', 'NA')
-            then 'UNKNOWN'
-        else regexp_replace(trim(cast(acl.zip_code as string)), r'\.0$', '')
-    end
+    on upper(trim(cast(cld_shared.borough as string))) = acl.norm_borough
+   and regexp_replace(trim(cast(cld_shared.zip_code as string)), r'\.0$', '') = acl.norm_zip
 left join location_dimension_motor_vehicle_collisions cld
-    on coalesce(cast(acl.zip_code as string), 'NA') = coalesce(cast(cld.zip_code as string), 'NA')
-   and coalesce(acl.borough, 'NA') = coalesce(cld.borough, 'NA')
+    on upper(trim(cast(coalesce(cld.borough, 'NA') as string))) = coalesce(acl.borough, 'NA')
+   and regexp_replace(trim(cast(coalesce(cld.zip_code, 'NA') as string)), r'\.0$', '') = regexp_replace(trim(cast(coalesce(acl.zip_code, 'NA') as string)), r'\.0$', '')
    and coalesce(cast(acl.longitude as string), 'NA') = coalesce(cast(cld.longitude as string), 'NA')
    and coalesce(cast(acl.latitude as string), 'NA') = coalesce(cast(cld.latitude as string), 'NA')
 left join vehicle_type_dimension_motor_vehicle_collision vd
@@ -69,4 +73,4 @@ left join contributing_factor_motor_vehicle_collisions cfd
    and coalesce(acl.contributing_factor_vehicle_4, 'NA') = coalesce(cfd.contributing_factor_vehicle_4, 'NA')
    and coalesce(acl.contributing_factor_vehicle_5, 'NA') = coalesce(cfd.contributing_factor_vehicle_5, 'NA')
 left join date_dimension dd
-    on date(acl.crash_date) = dd.full_date
+    on safe_cast(acl.crash_date as date) = dd.full_date
